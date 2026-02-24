@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BlogVerse - Modern Blogging Platform</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&display=swap');
+
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #0ea5e9;
+            --accent: #f43f5e;
+        }
+
+        * { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-serif { font-family: 'Playfair Display', serif; }
+        html { scroll-behavior: smooth; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #6366f1, #0ea5e9); border-radius: 4px; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .animate-fadeIn { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-slideIn { animation: slideIn 0.4s ease-out forwards; }
+        .animate-spin { animation: spin 1s linear infinite; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #6366f1, #0ea5e9, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #6366f1 0%, #0ea5e9 50%, #6366f1 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 5s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .blog-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .blog-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #4f46e5, #4338ca);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+        }
+        .btn-primary:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .input-focus:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+            outline: none;
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        .modal-backdrop {
+            backdrop-filter: blur(8px);
+            background: rgba(15, 23, 42, 0.7);
+        }
+
+        .rich-editor { min-height: 200px; }
+        .rich-editor:focus { outline: none; }
+
+        .toast { animation: slideIn 0.3s ease-out; }
+
+        .avatar { background: linear-gradient(135deg, #6366f1, #0ea5e9); }
+
+        .page { display: none; opacity: 0; }
+        .page.active { display: block; animation: fadeIn 0.4s ease-out forwards; }
+
+        .mobile-menu {
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+        .mobile-menu.open { transform: translateX(0); }
+
+        .hero-pattern {
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%236366f1' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        #reading-progress {
+            transform-origin: left;
+            transform: scaleX(0);
+        }
+
+        .loading-overlay {
+            background: rgba(255, 255, 255, 0.9);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Reading Progress Bar -->
+    <div id="reading-progress" class="fixed top-0 left-0 w-full h-1 gradient-bg z-50"></div>
+
+    <!-- Loading Overlay -->
+    <div id="global-loading" class="fixed inset-0 loading-overlay z-50 hidden flex items-center justify-center">
+        <div class="text-center">
+            <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-gray-600 font-medium">Loading...</p>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav id="navbar" class="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-md shadow-sm z-40 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="#" onclick="navigateTo('home')" class="flex items-center space-x-2">
+                    <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center">
+                        <i class="fas fa-feather-alt text-white text-lg"></i>
+                    </div>
+                    <span class="text-xl font-bold gradient-text">BlogVerse</span>
+                </a>
+
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="#" onclick="navigateTo('home')" class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Home</a>
+                    <a href="#" onclick="navigateTo('explore')" class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Explore</a>
+                    <div id="auth-nav-buttons" class="flex items-center space-x-4"></div>
+                </div>
+
+                <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg hover:bg-gray-100">
+                    <i class="fas fa-bars text-gray-600 text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="mobile-menu" class="mobile-menu fixed top-16 left-0 w-64 h-screen bg-white shadow-xl md:hidden">
+            <div class="p-4 space-y-4">
+                <a href="#" onclick="navigateTo('home'); closeMobileMenu()" class="block py-2 px-4 rounded-lg hover:bg-indigo-50 text-gray-700 font-medium">
+                    <i class="fas fa-home mr-3 text-indigo-500"></i>Home
+                </a>
+                <a href="#" onclick="navigateTo('explore'); closeMobileMenu()" class="block py-2 px-4 rounded-lg hover:bg-indigo-50 text-gray-700 font-medium">
+                    <i class="fas fa-compass mr-3 text-indigo-500"></i>Explore
+                </a>
+                <div id="mobile-auth-buttons" class="pt-4 border-t"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+    <!-- Main Content -->
+    <main class="pt-16">
+        <!-- HOME PAGE -->
+        <div id="page-home" class="page active">
+            <section class="hero-pattern bg-gradient-to-br from-indigo-50 via-white to-cyan-50 py-20 lg:py-32">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center max-w-4xl mx-auto">
+                        <h1 class="text-4xl md:text-6xl lg:text-7xl font-bold text-gray-900 mb-6 leading-tight">
+                            Where <span class="gradient-text">Ideas</span> Come to Life
+                        </h1>
+                        <p class="text-lg md:text-xl text-gray-600 mb-10 max-w-2xl mx-auto">
+                            Discover stories, insights, and expertise from writers on any topic. 
+                            Join our community of passionate bloggers and readers.
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                            <button onclick="navigateTo('explore')" class="btn-primary px-8 py-4 rounded-xl text-white font-semibold text-lg">
+                                Start Reading <i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                            <button onclick="showAuthModal('signup')" class="px-8 py-4 rounded-xl border-2 border-indigo-200 text-indigo-600 font-semibold text-lg hover:bg-indigo-50 transition-colors">
+                                Start Writing <i class="fas fa-pen ml-2"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="home-stats" class="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
+                        <div class="text-center">
+                            <div id="stat-posts" class="text-3xl md:text-4xl font-bold gradient-text">0</div>
+                            <div class="text-gray-500 mt-1">Articles</div>
+                        </div>
+                        <div class="text-center">
+                            <div id="stat-users" class="text-3xl md:text-4xl font-bold gradient-text">0</div>
+                            <div class="text-gray-500 mt-1">Writers</div>
+                        </div>
+                        <div class="text-center">
+                            <div id="stat-comments" class="text-3xl md:text-4xl font-bold gradient-text">0</div>
+                            <div class="text-gray-500 mt-1">Comments</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-3xl md:text-4xl font-bold gradient-text">6</div>
+                            <div class="text-gray-500 mt-1">Topics</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="py-20 bg-white">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex justify-between items-center mb-12">
+                        <div>
+                            <h2 class="text-3xl md:text-4xl font-bold text-gray-900">Featured Posts</h2>
+                            <p class="text-gray-500 mt-2">Handpicked stories just for you</p>
+                        </div>
+                        <a href="#" onclick="navigateTo('explore')" class="hidden sm:flex items-center text-indigo-600 font-medium hover:text-indigo-700">
+                            View All <i class="fas fa-arrow-right ml-2"></i>
+                        </a>
+                    </div>
+                    <div id="featured-posts" class="grid md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+                    <div id="featured-empty" class="hidden text-center py-16">
+                        <div class="w-24 h-24 mx-auto mb-6 bg-indigo-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-pen-fancy text-4xl text-indigo-600"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-2">No posts yet</h3>
+                        <p class="text-gray-500 mb-6">Be the first to share your story!</p>
+                        <button onclick="showAuthModal('signup')" class="btn-primary px-6 py-3 rounded-xl text-white font-medium">
+                            Create First Post
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="py-20 bg-gray-50">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-12">
+                        <h2 class="text-3xl md:text-4xl font-bold text-gray-900">Explore Topics</h2>
+                        <p class="text-gray-500 mt-2">Find your next favorite read</p>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        <button onclick="filterByCategory('technology')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-indigo-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-laptop-code text-2xl text-indigo-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Technology</span>
+                        </button>
+                        <button onclick="filterByCategory('lifestyle')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-pink-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-heart text-2xl text-pink-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Lifestyle</span>
+                        </button>
+                        <button onclick="filterByCategory('travel')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-cyan-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-plane text-2xl text-cyan-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Travel</span>
+                        </button>
+                        <button onclick="filterByCategory('food')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-orange-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-utensils text-2xl text-orange-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Food</span>
+                        </button>
+                        <button onclick="filterByCategory('business')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-green-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-chart-line text-2xl text-green-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Business</span>
+                        </button>
+                        <button onclick="filterByCategory('health')" class="p-6 bg-white rounded-2xl shadow-sm hover:shadow-lg text-center group transition-all">
+                            <div class="w-14 h-14 mx-auto mb-4 bg-red-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-heartbeat text-2xl text-red-600"></i>
+                            </div>
+                            <span class="font-medium text-gray-700">Health</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- EXPLORE PAGE -->
+        <div id="page-explore" class="page">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div class="mb-12">
+                    <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+                        <div class="relative w-full md:w-96">
+                            <input type="text" id="search-input" placeholder="Search posts..."
+                                class="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-200 input-focus transition-all">
+                            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        </div>
+                        <div class="flex gap-2 flex-wrap justify-center">
+                            <button onclick="filterByCategory('all')" class="filter-btn active px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium" data-category="all">All</button>
+                            <button onclick="filterByCategory('technology')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="technology">Technology</button>
+                            <button onclick="filterByCategory('lifestyle')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="lifestyle">Lifestyle</button>
+                            <button onclick="filterByCategory('travel')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="travel">Travel</button>
+                            <button onclick="filterByCategory('food')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="food">Food</button>
+                            <button onclick="filterByCategory('business')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="business">Business</button>
+                            <button onclick="filterByCategory('health')" class="filter-btn px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" data-category="health">Health</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="explore-posts" class="grid md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+                <div id="empty-state" class="hidden text-center py-20">
+                    <div class="w-24 h-24 mx-auto mb-6 bg-gray-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-search text-4xl text-gray-400"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">No posts found</h3>
+                    <p class="text-gray-500">Try adjusting your search or filters</p>
+                </div>
+                <div id="loading-state" class="hidden grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-2xl overflow-hidden shadow-sm">
+                        <div class="skeleton h-48"></div>
+                        <div class="p-6 space-y-4">
+                            <div class="skeleton h-4 w-20 rounded"></div>
+                            <div class="skeleton h-6 w-full rounded"></div>
+                            <div class="skeleton h-4 w-3/4 rounded"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl overflow-hidden shadow-sm">
+                        <div class="skeleton h-48"></div>
+                        <div class="p-6 space-y-4">
+                            <div class="skeleton h-4 w-20 rounded"></div>
+                            <div class="skeleton h-6 w-full rounded"></div>
+                            <div class="skeleton h-4 w-3/4 rounded"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl overflow-hidden shadow-sm">
+                        <div class="skeleton h-48"></div>
+                        <div class="p-6 space-y-4">
+                            <div class="skeleton h-4 w-20 rounded"></div>
+                            <div class="skeleton h-6 w-full rounded"></div>
+                            <div class="skeleton h-4 w-3/4 rounded"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SINGLE POST PAGE -->
+        <div id="page-post" class="page">
+            <article id="single-post" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12"></article>
+        </div>
+
+        <!-- DASHBOARD PAGE -->
+        <div id="page-dashboard" class="page">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <aside class="lg:w-64 flex-shrink-0">
+                        <div class="bg-white rounded-2xl shadow-sm p-6 sticky top-24">
+                            <div class="text-center mb-6">
+                                <div id="dashboard-avatar" class="w-20 h-20 avatar rounded-full mx-auto mb-4 flex items-center justify-center text-white text-2xl font-bold">U</div>
+                                <h3 id="dashboard-name" class="font-semibold text-gray-900">User Name</h3>
+                                <p id="dashboard-email" class="text-sm text-gray-500">user@email.com</p>
+                            </div>
+                            <nav class="space-y-2">
+                                <button onclick="showDashboardTab('my-posts')" class="dashboard-tab active w-full text-left px-4 py-3 rounded-xl bg-indigo-50 text-indigo-600 font-medium">
+                                    <i class="fas fa-file-alt mr-3"></i>My Posts
+                                </button>
+                                <button onclick="showDashboardTab('create-post')" class="dashboard-tab w-full text-left px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 font-medium">
+                                    <i class="fas fa-plus mr-3"></i>Create Post
+                                </button>
+                                <button onclick="showDashboardTab('settings')" class="dashboard-tab w-full text-left px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 font-medium">
+                                    <i class="fas fa-cog mr-3"></i>Settings
+                                </button>
+                            </nav>
+                        </div>
+                    </aside>
+
+                    <div class="flex-1">
+                        <!-- My Posts Tab -->
+                        <div id="tab-my-posts" class="dashboard-content">
+                            <div class="flex justify-between items-center mb-8">
+                                <h2 class="text-2xl font-bold text-gray-900">My Posts</h2>
+                                <button onclick="showDashboardTab('create-post')" class="btn-primary px-6 py-3 rounded-xl text-white font-medium">
+                                    <i class="fas fa-plus mr-2"></i>New Post
+                                </button>
+                            </div>
+                            <div id="my-posts-list" class="space-y-4"></div>
+                            <div id="no-posts-state" class="hidden text-center py-16 bg-white rounded-2xl">
+                                <div class="w-20 h-20 mx-auto mb-6 bg-indigo-100 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-pen-fancy text-3xl text-indigo-600"></i>
+                                </div>
+                                <h3 class="text-xl font-semibold text-gray-900 mb-2">No posts yet</h3>
+                                <p class="text-gray-500 mb-6">Start sharing your stories with the world</p>
+                                <button onclick="showDashboardTab('create-post')" class="btn-primary px-6 py-3 rounded-xl text-white font-medium">
+                                    Create Your First Post
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Create/Edit Post Tab -->
+                        <div id="tab-create-post" class="dashboard-content hidden">
+                            <h2 id="post-form-title" class="text-2xl font-bold text-gray-900 mb-8">Create New Post</h2>
+                            <form id="post-form" class="bg-white rounded-2xl shadow-sm p-8">
+                                <input type="hidden" id="edit-post-id">
+                                
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Title *</label>
+                                    <input type="text" id="post-title" required
+                                        class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus transition-all"
+                                        placeholder="Enter post title...">
+                                </div>
+
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Category *</label>
+                                    <select id="post-category" required class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus transition-all">
+                                        <option value="">Select a category</option>
+                                        <option value="technology">Technology</option>
+                                        <option value="lifestyle">Lifestyle</option>
+                                        <option value="travel">Travel</option>
+                                        <option value="food">Food</option>
+                                        <option value="business">Business</option>
+                                        <option value="health">Health</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Cover Image URL</label>
+                                    <input type="url" id="post-image-url" 
+                                        class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus transition-all"
+                                        placeholder="https://example.com/image.jpg (Leave empty for default)">
+                                    <p class="text-xs text-gray-500 mt-2">
+                                        <i class="fas fa-lightbulb text-yellow-500 mr-1"></i>
+                                        Tip: Use <a href="https://unsplash.com" target="_blank" class="text-indigo-600 hover:underline">Unsplash</a>, 
+                                        <a href="https://pexels.com" target="_blank" class="text-indigo-600 hover:underline">Pexels</a>, or
+                                        <a href="https://imgur.com" target="_blank" class="text-indigo-600 hover:underline">Imgur</a> for free image hosting
+                                    </p>
+                                    <div id="image-preview-container" class="mt-3 hidden">
+                                        <img id="preview-img" src="" alt="Preview" class="max-h-48 rounded-lg border">
+                                    </div>
+                                </div>
+
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Content *</label>
+                                    <div class="border border-gray-200 border-b-0 rounded-t-xl bg-gray-50 p-2 flex gap-2 flex-wrap">
+                                        <button type="button" onclick="formatText('bold')" class="p-2 hover:bg-gray-200 rounded" title="Bold">
+                                            <i class="fas fa-bold"></i>
+                                        </button>
+                                        <button type="button" onclick="formatText('italic')" class="p-2 hover:bg-gray-200 rounded" title="Italic">
+                                            <i class="fas fa-italic"></i>
+                                        </button>
+                                        <button type="button" onclick="formatText('underline')" class="p-2 hover:bg-gray-200 rounded" title="Underline">
+                                            <i class="fas fa-underline"></i>
+                                        </button>
+                                        <div class="w-px bg-gray-300"></div>
+                                        <button type="button" onclick="formatText('insertUnorderedList')" class="p-2 hover:bg-gray-200 rounded" title="Bullet List">
+                                            <i class="fas fa-list-ul"></i>
+                                        </button>
+                                        <button type="button" onclick="formatText('insertOrderedList')" class="p-2 hover:bg-gray-200 rounded" title="Numbered List">
+                                            <i class="fas fa-list-ol"></i>
+                                        </button>
+                                        <div class="w-px bg-gray-300"></div>
+                                        <button type="button" onclick="formatText('formatBlock', 'h2')" class="p-2 hover:bg-gray-200 rounded" title="Heading">
+                                            <i class="fas fa-heading"></i>
+                                        </button>
+                                        <button type="button" onclick="formatText('formatBlock', 'blockquote')" class="p-2 hover:bg-gray-200 rounded" title="Quote">
+                                            <i class="fas fa-quote-left"></i>
+                                        </button>
+                                    </div>
+                                    <div id="post-content" contenteditable="true"
+                                        class="rich-editor w-full px-4 py-3 rounded-b-xl border border-gray-200 input-focus transition-all bg-white"
+                                        data-placeholder="Write your story..."></div>
+                                </div>
+
+                                <div class="flex gap-4">
+                                    <button type="submit" id="publish-btn" class="btn-primary px-8 py-3 rounded-xl text-white font-medium">
+                                        <i class="fas fa-paper-plane mr-2"></i>Publish Post
+                                    </button>
+                                    <button type="button" onclick="resetPostForm()" class="px-8 py-3 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Settings Tab -->
+                        <div id="tab-settings" class="dashboard-content hidden">
+                            <h2 class="text-2xl font-bold text-gray-900 mb-8">Account Settings</h2>
+                            <form id="settings-form" class="bg-white rounded-2xl shadow-sm p-8 max-w-2xl">
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Display Name</label>
+                                    <input type="text" id="settings-name" class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus transition-all">
+                                </div>
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                    <input type="email" id="settings-email" disabled class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-500">
+                                </div>
+                                <button type="submit" class="btn-primary px-8 py-3 rounded-xl text-white font-medium">
+                                    Save Changes
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn relative">
+            <div class="gradient-bg p-6 text-center">
+                <div class="w-16 h-16 bg-white/20 rounded-2xl mx-auto mb-4 flex items-center justify-center">
+                    <i class="fas fa-feather-alt text-white text-2xl"></i>
+                </div>
+                <h2 id="auth-modal-title" class="text-2xl font-bold text-white">Welcome Back</h2>
+                <p id="auth-modal-subtitle" class="text-white/80 mt-1">Sign in to continue</p>
+            </div>
+
+            <div class="p-6">
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="login-email" required class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus" placeholder="you@example.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="login-password" required class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus" placeholder="••••••••">
+                    </div>
+                    <button type="submit" id="login-btn" class="w-full btn-primary py-3 rounded-xl text-white font-semibold">
+                        Sign In
+                    </button>
+                    <p class="text-center text-gray-500 text-sm">
+                        Don't have an account? 
+                        <button type="button" onclick="showAuthModal('signup')" class="text-indigo-600 font-medium hover:underline">Sign up</button>
+                    </p>
+                </form>
+
+                <form id="signup-form" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="signup-name" required class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus" placeholder="John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="signup-email" required class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus" placeholder="you@example.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="signup-password" required minlength="6" class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus" placeholder="••••••••">
+                    </div>
+                    <button type="submit" id="signup-btn" class="w-full btn-primary py-3 rounded-xl text-white font-semibold">
+                        Create Account
+                    </button>
+                    <p class="text-center text-gray-500 text-sm">
+                        Already have an account? 
+                        <button type="button" onclick="showAuthModal('login')" class="text-indigo-600 font-medium hover:underline">Sign in</button>
+                    </p>
+                </form>
+            </div>
+
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-white/80 hover:text-white">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 animate-fadeIn">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-red-100 rounded-full mx-auto mb-4 flex items-center justify-center">
+                    <i class="fas fa-trash-alt text-red-500 text-2xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Delete Post?</h3>
+                <p class="text-gray-500 mb-6">This action cannot be undone.</p>
+                <div class="flex gap-4">
+                    <button onclick="closeConfirmModal()" class="flex-1 px-6 py-3 rounded-xl border border-gray-200 text-gray-600 font-medium hover:bg-gray-50">Cancel</button>
+                    <button id="confirm-delete-btn" class="flex-1 px-6 py-3 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-gray-400 py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid md:grid-cols-4 gap-12">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center">
+                            <i class="fas fa-feather-alt text-white text-lg"></i>
+                        </div>
+                        <span class="text-xl font-bold text-white">BlogVerse</span>
+                    </div>
+                    <p class="text-sm">A modern blogging platform powered by Firebase.</p>
+                </div>
+                <div>
+                    <h4 class="text-white font-semibold mb-4">Quick Links</h4>
+                    <ul class="space-y-2 text-sm">
+                        <li><a href="#" onclick="navigateTo('home')" class="hover:text-white">Home</a></li>
+                        <li><a href="#" onclick="navigateTo('explore')" class="hover:text-white">Explore</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-semibold mb-4">Support</h4>
+                    <ul class="space-y-2 text-sm">
+                        <li><a href="#" class="hover:text-white">Privacy Policy</a></li>
+                        <li><a href="#" class="hover:text-white">Terms of Service</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-semibold mb-4">Connect</h4>
+                    <div class="flex space-x-4">
+                        <a href="#" class="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-indigo-600"><i class="fab fa-twitter"></i></a>
+                        <a href="#" class="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-indigo-600"><i class="fab fa-github"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 mt-12 pt-8 text-center text-sm">
+                <p>&copy; 2024 BlogVerse. Powered by Firebase.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // =============================================
+        // FIREBASE CONFIGURATION
+        // =============================================
+        
+        /*
+         * ⚠️ IMPORTANT: Replace with YOUR Firebase Config!
+         * 
+         * Steps to get your config:
+         * 1. Go to https://console.firebase.google.com
+         * 2. Create a new project (or use existing)
+         * 3. Click on Web icon (</>)  to add web app
+         * 4. Copy the firebaseConfig object
+         * 5. Paste it below replacing the placeholder
+         * 
+         * Also enable these in Firebase Console:
+         * - Authentication > Email/Password
+         * - Firestore Database
+         * - Storage
+         */
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyB_QCWHLKFAA2o9X0b8WvFDaG3e-wQrHlM",
+            authDomain: "blogverse-bb9fa.firebaseapp.com",
+            projectId: "blogverse-bb9fa",
+            storageBucket: "blogverse-bb9fa.firebasestorage.app",
+            messagingSenderId: "87633634720",
+            appId: "1:87633634720:web:e55b821799e26dffb7b0c5",
+            measurementId: "G-L721KJR0EM"
+        };
+
+        // Initialize Firebase
+        let app, auth, db;
+        let firebaseInitialized = false;
+
+        try {
+            app = firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
+            firebaseInitialized = true;
+            console.log('✅ Firebase initialized successfully!');
+        } catch (error) {
+            console.error('❌ Firebase initialization error:', error);
+            console.log('⚠️ Running in demo mode. Please configure Firebase.');
+        }
+
+        // =============================================
+        // APPLICATION STATE
+        // =============================================
+        
+        const AppState = {
+            currentUser: null,
+            posts: [],
+            currentPost: null,
+            currentPage: 'home',
+            selectedCategory: 'all'
+        };
+
+        // =============================================
+        // AUTHENTICATION FUNCTIONS
+        // =============================================
+        
+        // Listen for auth state changes
+        if (firebaseInitialized) {
+            auth.onAuthStateChanged(async (user) => {
+                if (user) {
+                    // Get additional user data from Firestore
+                    const userDoc = await db.collection('users').doc(user.uid).get();
+                    const userData = userDoc.exists ? userDoc.data() : {};
+                    
+                    AppState.currentUser = {
+                        uid: user.uid,
+                        email: user.email,
+                        name: userData.name || user.displayName || 'User'
+                    };
+                    updateAuthUI();
+                    loadMyPosts();
+                } else {
+                    AppState.currentUser = null;
+                    updateAuthUI();
+                }
+                hideGlobalLoading();
+            });
+        }
+
+        // Sign Up
+        async function handleSignup(name, email, password) {
+            if (!firebaseInitialized) {
+                showToast('Firebase not configured. Please add your Firebase config.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('signup-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin mr-2"></i>Creating account...';
+
+            try {
+                // Create user in Firebase Auth
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+
+                // Update display name
+                await user.updateProfile({ displayName: name });
+
+                // Save additional user data to Firestore
+                await db.collection('users').doc(user.uid).set({
+                    name: name,
+                    email: email,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                closeAuthModal();
+                showToast(`Welcome to BlogVerse, ${name}!`, 'success');
+                
+            } catch (error) {
+                console.error('Signup error:', error);
+                let message = error.message;
+                if (error.code === 'auth/email-already-in-use') {
+                    message = 'This email is already registered.';
+                } else if (error.code === 'auth/weak-password') {
+                    message = 'Password should be at least 6 characters.';
+                }
+                showToast(message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Create Account';
+            }
+        }
+
+        // Login
+        async function handleLogin(email, password) {
+            if (!firebaseInitialized) {
+                showToast('Firebase not configured. Please add your Firebase config.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('login-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin mr-2"></i>Signing in...';
+
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                closeAuthModal();
+                showToast('Welcome back!', 'success');
+            } catch (error) {
+                console.error('Login error:', error);
+                let message = error.message;
+                if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+                    message = 'Invalid email or password.';
+                }
+                showToast(message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Sign In';
+            }
+        }
+
+        // Logout
+        async function handleLogout() {
+            try {
+                await auth.signOut();
+                navigateTo('home');
+                showToast('Logged out successfully', 'success');
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        // =============================================
+        // POSTS - CRUD OPERATIONS (FIREBASE)
+        // =============================================
+        
+        // Create Post
+        async function createPost(postData) {
+            if (!AppState.currentUser) {
+                showToast('Please login to create posts', 'error');
+                showAuthModal('login');
+                return;
+            }
+
+            const btn = document.getElementById('publish-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin mr-2"></i>Publishing...';
+
+            try {
+                const docRef = await db.collection('posts').add({
+                    ...postData,
+                    authorId: AppState.currentUser.uid,
+                    authorName: AppState.currentUser.name,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                showToast('Post published successfully!', 'success');
+                resetPostForm();
+                showDashboardTab('my-posts');
+                loadMyPosts();
+                loadFeaturedPosts();
+                updateStats();
+
+            } catch (error) {
+                console.error('Create post error:', error);
+                showToast('Failed to publish post: ' + error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Publish Post';
+            }
+        }
+
+        // Update Post
+        async function updatePost(postId, postData) {
+            const btn = document.getElementById('publish-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin mr-2"></i>Updating...';
+
+            try {
+                await db.collection('posts').doc(postId).update({
+                    ...postData,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                showToast('Post updated successfully!', 'success');
+                resetPostForm();
+                showDashboardTab('my-posts');
+                loadMyPosts();
+                loadFeaturedPosts();
+
+            } catch (error) {
+                console.error('Update post error:', error);
+                showToast('Failed to update post: ' + error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Publish Post';
+            }
+        }
+
+        // Delete Post
+        async function deletePost(postId) {
+            try {
+                // Delete all comments for this post first
+                const commentsSnapshot = await db.collection('comments').where('postId', '==', postId).get();
+                const batch = db.batch();
+                commentsSnapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+
+                // Delete the post
+                await db.collection('posts').doc(postId).delete();
+
+                showToast('Post deleted successfully!', 'success');
+                closeConfirmModal();
+                loadMyPosts();
+                loadFeaturedPosts();
+                updateStats();
+
+            } catch (error) {
+                console.error('Delete post error:', error);
+                showToast('Failed to delete post: ' + error.message, 'error');
+            }
+        }
+
+        // Fetch All Posts
+        async function fetchPosts(category = 'all') {
+            if (!firebaseInitialized) return [];
+
+            try {
+                let query = db.collection('posts').orderBy('createdAt', 'desc');
+                
+                if (category !== 'all') {
+                    query = db.collection('posts')
+                        .where('category', '==', category)
+                        .orderBy('createdAt', 'desc');
+                }
+
+                const snapshot = await query.get();
+                const posts = [];
+                
+                snapshot.forEach(doc => {
+                    posts.push({ id: doc.id, ...doc.data() });
+                });
+
+                AppState.posts = posts;
+                return posts;
+
+            } catch (error) {
+                console.error('Fetch posts error:', error);
+                return [];
+            }
+        }
+
+        // Fetch Single Post
+        async function fetchPost(postId) {
+            try {
+                const doc = await db.collection('posts').doc(postId).get();
+                
+                if (!doc.exists) {
+                    throw new Error('Post not found');
+                }
+
+                // Get comments for this post
+                const commentsSnapshot = await db.collection('comments')
+                    .where('postId', '==', postId)
+                    .orderBy('createdAt', 'desc')
+                    .get();
+
+                const comments = [];
+                commentsSnapshot.docs.forEach(commentDoc => {
+                    comments.push({ id: commentDoc.id, ...commentDoc.data() });
+                });
+
+                const post = { id: doc.id, ...doc.data(), comments };
+                AppState.currentPost = post;
+                return post;
+
+            } catch (error) {
+                console.error('Fetch post error:', error);
+                showToast(error.message, 'error');
+                return null;
+            }
+        }
+
+        // =============================================
+        // COMMENTS OPERATIONS (FIREBASE)
+        // =============================================
+        
+        async function addComment(postId, commentText) {
+            if (!AppState.currentUser) {
+                showToast('Please login to comment', 'error');
+                showAuthModal('login');
+                return;
+            }
+
+            try {
+                await db.collection('comments').add({
+                    postId: postId,
+                    text: commentText,
+                    authorId: AppState.currentUser.uid,
+                    authorName: AppState.currentUser.name,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                showToast('Comment added!', 'success');
+                
+                // Refresh post to show new comment
+                const post = await fetchPost(postId);
+                if (post) renderSinglePost(post);
+                updateStats();
+
+            } catch (error) {
+                console.error('Add comment error:', error);
+                showToast('Failed to add comment', 'error');
+            }
+        }
+
+        async function deleteComment(postId, commentId) {
+            try {
+                await db.collection('comments').doc(commentId).delete();
+                showToast('Comment deleted!', 'success');
+                
+                const post = await fetchPost(postId);
+                if (post) renderSinglePost(post);
+
+            } catch (error) {
+                console.error('Delete comment error:', error);
+                showToast('Failed to delete comment', 'error');
+            }
+        }
+
+        // =============================================
+        // IMAGE URL PREVIEW
+        // =============================================
+        
+        function setupImagePreview() {
+            const imageInput = document.getElementById('post-image-url');
+            const previewContainer = document.getElementById('image-preview-container');
+            const previewImg = document.getElementById('preview-img');
+
+            imageInput.addEventListener('input', debounce((e) => {
+                const url = e.target.value.trim();
+                if (url && isValidUrl(url)) {
+                    previewImg.src = url;
+                    previewImg.onload = () => {
+                        previewContainer.classList.remove('hidden');
+                    };
+                    previewImg.onerror = () => {
+                        previewContainer.classList.add('hidden');
+                    };
+                } else {
+                    previewContainer.classList.add('hidden');
+                }
+            }, 500));
+        }
+
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // =============================================
+        // UI RENDERING FUNCTIONS
+        // =============================================
+        
+        function renderPostCard(post) {
+            const date = post.createdAt?.toDate ? 
+                post.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 
+                'Just now';
+
+            const categoryColors = {
+                technology: 'bg-indigo-100 text-indigo-700',
+                lifestyle: 'bg-pink-100 text-pink-700',
+                travel: 'bg-cyan-100 text-cyan-700',
+                food: 'bg-orange-100 text-orange-700',
+                business: 'bg-green-100 text-green-700',
+                health: 'bg-red-100 text-red-700'
+            };
+
+            const defaultImage = 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800';
+
+            return `
+                <article class="blog-card bg-white rounded-2xl overflow-hidden shadow-sm cursor-pointer" onclick="viewPost('${post.id}')">
+                    <div class="relative h-48 overflow-hidden">
+                        <img src="${post.image || defaultImage}" alt="${post.title}" 
+                            class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
+                            onerror="this.src='${defaultImage}'">
+                        <div class="absolute top-4 left-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-medium ${categoryColors[post.category] || 'bg-gray-100 text-gray-700'}">
+                                ${post.category ? post.category.charAt(0).toUpperCase() + post.category.slice(1) : 'General'}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <div class="flex items-center gap-2 text-sm text-gray-500 mb-3">
+                            <span>${date}</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-900 mb-2 line-clamp-2 hover:text-indigo-600 transition-colors">
+                            ${post.title}
+                        </h3>
+                        <div class="flex items-center gap-3 mt-4">
+                            <div class="w-8 h-8 avatar rounded-full flex items-center justify-center text-white text-sm font-medium">
+                                ${(post.authorName || 'U').charAt(0).toUpperCase()}
+                            </div>
+                            <span class="text-sm text-gray-600">${post.authorName || 'Anonymous'}</span>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderSinglePost(post) {
+            const date = post.createdAt?.toDate ? 
+                post.createdAt.toDate().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 
+                'Just now';
+
+            const isAuthor = AppState.currentUser && AppState.currentUser.uid === post.authorId;
+            const defaultImage = 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800';
+
+            const commentsHTML = (post.comments || []).map(comment => {
+                const commentDate = comment.createdAt?.toDate ? 
+                    comment.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 
+                    'Just now';
+                const canDelete = AppState.currentUser && AppState.currentUser.uid === comment.authorId;
+
+                return `
+                    <div class="flex gap-4 p-4 bg-gray-50 rounded-xl">
+                        <div class="w-10 h-10 avatar rounded-full flex-shrink-0 flex items-center justify-center text-white font-medium">
+                            ${(comment.authorName || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-medium text-gray-900">${comment.authorName || 'Anonymous'}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-gray-500">${commentDate}</span>
+                                    ${canDelete ? `
+                                        <button onclick="deleteComment('${post.id}', '${comment.id}')" class="text-gray-400 hover:text-red-500">
+                                            <i class="fas fa-trash-alt text-sm"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                            <p class="text-gray-600">${comment.text}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('single-post').innerHTML = `
+                <header class="mb-8">
+                    <button onclick="navigateTo('explore')" class="flex items-center text-gray-500 hover:text-indigo-600 mb-6">
+                        <i class="fas fa-arrow-left mr-2"></i>Back to posts
+                    </button>
+                    
+                    <span class="inline-block px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-700 mb-4">
+                        ${post.category ? post.category.charAt(0).toUpperCase() + post.category.slice(1) : 'General'}
+                    </span>
+                    
+                    <h1 class="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-6 leading-tight">
+                        ${post.title}
+                    </h1>
+                    
+                    <div class="flex flex-wrap items-center gap-4 text-gray-500">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 avatar rounded-full flex items-center justify-center text-white text-lg font-medium">
+                                ${(post.authorName || 'U').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-900">${post.authorName || 'Anonymous'}</p>
+                                <p class="text-sm">${date}</p>
+                            </div>
+                        </div>
+                        
+                        ${isAuthor ? `
+                            <div class="flex gap-2 ml-auto">
+                                <button onclick="editPost('${post.id}')" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+                                    <i class="fas fa-edit mr-2"></i>Edit
+                                </button>
+                                <button onclick="confirmDeletePost('${post.id}')" class="px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50">
+                                    <i class="fas fa-trash mr-2"></i>Delete
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                </header>
+                
+                <div class="rounded-2xl overflow-hidden mb-8">
+                    <img src="${post.image || defaultImage}" alt="${post.title}" 
+                        class="w-full h-64 md:h-96 object-cover"
+                        onerror="this.src='${defaultImage}'">
+                </div>
+                
+                <div class="prose prose-lg max-w-none mb-12">
+                    <div class="text-gray-700 leading-relaxed space-y-4">
+                        ${post.content}
+                    </div>
+                </div>
+                
+                <section class="border-t pt-8">
+                    <h3 class="text-2xl font-bold text-gray-900 mb-6">
+                        Comments (${(post.comments || []).length})
+                    </h3>
+                    
+                    <form onsubmit="handleCommentSubmit(event, '${post.id}')" class="mb-8">
+                        <textarea id="comment-text" rows="3" required
+                            class="w-full px-4 py-3 rounded-xl border border-gray-200 input-focus resize-none"
+                            placeholder="${AppState.currentUser ? 'Write a comment...' : 'Login to comment'}"></textarea>
+                        <button type="submit" class="mt-3 btn-primary px-6 py-2 rounded-xl text-white font-medium" ${!AppState.currentUser ? 'disabled' : ''}>
+                            <i class="fas fa-paper-plane mr-2"></i>Post Comment
+                        </button>
+                    </form>
+                    
+                    <div class="space-y-4">
+                        ${commentsHTML || '<p class="text-gray-500 text-center py-8">No comments yet. Be the first to comment!</p>'}
+                    </div>
+                </section>
+            `;
+        }
+
+        async function loadFeaturedPosts() {
+            const posts = await fetchPosts();
+            const container = document.getElementById('featured-posts');
+            const emptyState = document.getElementById('featured-empty');
+            
+            if (posts.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                container.innerHTML = posts.slice(0, 6).map(post => renderPostCard(post)).join('');
+            }
+        }
+
+        async function loadExplorePosts(category = 'all') {
+            const loadingState = document.getElementById('loading-state');
+            const explorePosts = document.getElementById('explore-posts');
+            const emptyState = document.getElementById('empty-state');
+            
+            loadingState.classList.remove('hidden');
+            explorePosts.classList.add('hidden');
+            emptyState.classList.add('hidden');
+
+            const posts = await fetchPosts(category);
+            
+            loadingState.classList.add('hidden');
+            
+            if (posts.length === 0) {
+                explorePosts.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                explorePosts.classList.remove('hidden');
+                explorePosts.innerHTML = posts.map(post => renderPostCard(post)).join('');
+            }
+        }
+
+        async function loadMyPosts() {
+            if (!AppState.currentUser || !firebaseInitialized) return;
+
+            try {
+                const snapshot = await db.collection('posts')
+                    .where('authorId', '==', AppState.currentUser.uid)
+                    .orderBy('createdAt', 'desc')
+                    .get();
+
+                const myPosts = [];
+                snapshot.forEach(doc => {
+                    myPosts.push({ id: doc.id, ...doc.data() });
+                });
+
+                const container = document.getElementById('my-posts-list');
+                const emptyState = document.getElementById('no-posts-state');
+
+                if (myPosts.length === 0) {
+                    container.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    container.innerHTML = myPosts.map(post => {
+                        const date = post.createdAt?.toDate ? 
+                            post.createdAt.toDate().toLocaleDateString() : 'Just now';
+                        const defaultImage = 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800';
+                        
+                        return `
+                            <div class="bg-white rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-sm">
+                                <img src="${post.image || defaultImage}" alt="${post.title}" 
+                                    class="w-full sm:w-20 h-32 sm:h-20 object-cover rounded-lg flex-shrink-0"
+                                    onerror="this.src='${defaultImage}'">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-semibold text-gray-900 truncate">${post.title}</h4>
+                                    <p class="text-sm text-gray-500">${date}</p>
+                                </div>
+                                <div class="flex gap-2 w-full sm:w-auto">
+                                    <button onclick="viewPost('${post.id}')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button onclick="editPost('${post.id}')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-indigo-600 hover:bg-indigo-50">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="confirmDeletePost('${post.id}')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-red-600 hover:bg-red-50">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+            } catch (error) {
+                console.error('Load my posts error:', error);
+            }
+        }
+
+        // =============================================
+        // STATS
+        // =============================================
+        
+        async function updateStats() {
+            if (!firebaseInitialized) return;
+
+            try {
+                const postsSnapshot = await db.collection('posts').get();
+                const usersSnapshot = await db.collection('users').get();
+                const commentsSnapshot = await db.collection('comments').get();
+
+                document.getElementById('stat-posts').textContent = postsSnapshot.size;
+                document.getElementById('stat-users').textContent = usersSnapshot.size;
+                document.getElementById('stat-comments').textContent = commentsSnapshot.size;
+            } catch (error) {
+                console.error('Stats error:', error);
+            }
+        }
+
+        // =============================================
+        // NAVIGATION & UI
+        // =============================================
+        
+        function updateAuthUI() {
+            const authNavButtons = document.getElementById('auth-nav-buttons');
+            const mobileAuthButtons = document.getElementById('mobile-auth-buttons');
+
+            if (AppState.currentUser) {
+                const userInitial = AppState.currentUser.name.charAt(0).toUpperCase();
+
+                authNavButtons.innerHTML = `
+                    <button onclick="navigateTo('dashboard')" class="flex items-center gap-2 text-gray-600 hover:text-indigo-600 font-medium">
+                        <i class="fas fa-pen-to-square"></i>Write
+                    </button>
+                    <div class="relative group">
+                        <button class="w-10 h-10 avatar rounded-full flex items-center justify-center text-white font-medium">
+                            ${userInitial}
+                        </button>
+                        <div class="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+                            <button onclick="navigateTo('dashboard')" class="w-full text-left px-4 py-2 hover:bg-gray-50 text-gray-700">
+                                <i class="fas fa-user mr-2 text-gray-400"></i>Dashboard
+                            </button>
+                            <hr class="my-2">
+                            <button onclick="handleLogout()" class="w-full text-left px-4 py-2 hover:bg-gray-50 text-red-600">
+                                <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                mobileAuthButtons.innerHTML = `
+                    <a href="#" onclick="navigateTo('dashboard'); closeMobileMenu()" class="block py-2 px-4 rounded-lg hover:bg-indigo-50 text-gray-700 font-medium">
+                        <i class="fas fa-user mr-3 text-indigo-500"></i>Dashboard
+                    </a>
+                    <button onclick="handleLogout(); closeMobileMenu()" class="w-full text-left py-2 px-4 rounded-lg hover:bg-red-50 text-red-600 font-medium">
+                        <i class="fas fa-sign-out-alt mr-3"></i>Logout
+                    </button>
+                `;
+
+                // Update dashboard
+                document.getElementById('dashboard-name').textContent = AppState.currentUser.name;
+                document.getElementById('dashboard-email').textContent = AppState.currentUser.email;
+                document.getElementById('dashboard-avatar').textContent = userInitial;
+                document.getElementById('settings-name').value = AppState.currentUser.name;
+                document.getElementById('settings-email').value = AppState.currentUser.email;
+
+            } else {
+                authNavButtons.innerHTML = `
+                    <button onclick="showAuthModal('login')" class="text-gray-600 hover:text-indigo-600 font-medium">Sign In</button>
+                    <button onclick="showAuthModal('signup')" class="btn-primary px-6 py-2 rounded-xl text-white font-medium">Get Started</button>
+                `;
+
+                mobileAuthButtons.innerHTML = `
+                    <button onclick="showAuthModal('login'); closeMobileMenu()" class="w-full text-left py-2 px-4 rounded-lg hover:bg-indigo-50 text-gray-700 font-medium">
+                        <i class="fas fa-sign-in-alt mr-3 text-indigo-500"></i>Sign In
+                    </button>
+                    <button onclick="showAuthModal('signup'); closeMobileMenu()" class="w-full text-left py-2 px-4 rounded-lg bg-indigo-600 text-white font-medium mt-2">
+                        Get Started
+                    </button>
+                `;
+            }
+        }
+
+        function navigateTo(page) {
+            if (page === 'dashboard' && !AppState.currentUser) {
+                showToast('Please login to access dashboard', 'error');
+                showAuthModal('login');
+                return;
+            }
+
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            
+            const pageEl = document.getElementById(`page-${page}`);
+            if (pageEl) {
+                pageEl.classList.add('active');
+                AppState.currentPage = page;
+
+                if (page === 'home') {
+                    loadFeaturedPosts();
+                    updateStats();
+                }
+                if (page === 'explore') loadExplorePosts();
+                if (page === 'dashboard') loadMyPosts();
+
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        async function viewPost(postId) {
+            showGlobalLoading();
+            const post = await fetchPost(postId);
+            hideGlobalLoading();
+            
+            if (post) {
+                renderSinglePost(post);
+                navigateTo('post');
+            }
+        }
+
+        async function editPost(postId) {
+            showGlobalLoading();
+            
+            try {
+                const doc = await db.collection('posts').doc(postId).get();
+                
+                if (!doc.exists) {
+                    showToast('Post not found', 'error');
+                    return;
+                }
+
+                const post = { id: doc.id, ...doc.data() };
+
+                // Check ownership
+                if (post.authorId !== AppState.currentUser.uid) {
+                    showToast('You can only edit your own posts', 'error');
+                    return;
+                }
+
+                // Navigate to dashboard first
+                navigateTo('dashboard');
+
+                // Fill form with post data
+                document.getElementById('post-form-title').textContent = 'Edit Post';
+                document.getElementById('edit-post-id').value = postId;
+                document.getElementById('post-title').value = post.title;
+                document.getElementById('post-category').value = post.category;
+                document.getElementById('post-content').innerHTML = post.content;
+
+                // Set image URL if exists
+                if (post.image && post.image !== 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800') {
+                    document.getElementById('post-image-url').value = post.image;
+                    document.getElementById('preview-img').src = post.image;
+                    document.getElementById('image-preview-container').classList.remove('hidden');
+                }
+
+                showDashboardTab('create-post');
+
+            } catch (error) {
+                console.error('Edit post error:', error);
+                showToast('Failed to load post for editing', 'error');
+            } finally {
+                hideGlobalLoading();
+            }
+        }
+
+        function resetPostForm() {
+            document.getElementById('post-form-title').textContent = 'Create New Post';
+            document.getElementById('edit-post-id').value = '';
+            document.getElementById('post-form').reset();
+            document.getElementById('post-content').innerHTML = '';
+            document.getElementById('post-image-url').value = '';
+            document.getElementById('image-preview-container').classList.add('hidden');
+        }
+
+        function filterByCategory(category) {
+            AppState.selectedCategory = category;
+
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('bg-gray-100', 'text-gray-700');
+
+                if (btn.dataset.category === category) {
+                    btn.classList.remove('bg-gray-100', 'text-gray-700');
+                    btn.classList.add('bg-indigo-600', 'text-white');
+                }
+            });
+
+            if (AppState.currentPage !== 'explore') {
+                navigateTo('explore');
+            } else {
+                loadExplorePosts(category);
+            }
+        }
+
+        function searchPosts(query) {
+            const posts = AppState.posts.filter(post =>
+                post.title.toLowerCase().includes(query.toLowerCase()) ||
+                (post.content && post.content.toLowerCase().includes(query.toLowerCase()))
+            );
+
+            const container = document.getElementById('explore-posts');
+            const emptyState = document.getElementById('empty-state');
+
+            if (posts.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                container.innerHTML = posts.map(post => renderPostCard(post)).join('');
+            }
+        }
+
+        function showDashboardTab(tabName) {
+            document.querySelectorAll('.dashboard-tab').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-600');
+                btn.classList.add('text-gray-600');
+            });
+
+            document.querySelectorAll('.dashboard-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            
+            // Highlight active tab
+            const tabs = document.querySelectorAll('.dashboard-tab');
+            tabs.forEach(tab => {
+                if (tab.textContent.toLowerCase().includes(tabName.replace('-', ' ').replace('my posts', 'my posts'))) {
+                    tab.classList.add('bg-indigo-50', 'text-indigo-600');
+                    tab.classList.remove('text-gray-600');
+                }
+            });
+
+            // Map tab names to button indices
+            const tabIndex = { 'my-posts': 0, 'create-post': 1, 'settings': 2 };
+            if (tabs[tabIndex[tabName]]) {
+                tabs[tabIndex[tabName]].classList.add('bg-indigo-50', 'text-indigo-600');
+                tabs[tabIndex[tabName]].classList.remove('text-gray-600');
+            }
+        }
+
+        // =============================================
+        // MODAL FUNCTIONS
+        // =============================================
+        
+        function showAuthModal(type) {
+            const modal = document.getElementById('auth-modal');
+            const loginForm = document.getElementById('login-form');
+            const signupForm = document.getElementById('signup-form');
+            const title = document.getElementById('auth-modal-title');
+            const subtitle = document.getElementById('auth-modal-subtitle');
+
+            modal.classList.remove('hidden');
+
+            if (type === 'login') {
+                loginForm.classList.remove('hidden');
+                signupForm.classList.add('hidden');
+                title.textContent = 'Welcome Back';
+                subtitle.textContent = 'Sign in to continue';
+            } else {
+                loginForm.classList.add('hidden');
+                signupForm.classList.remove('hidden');
+                title.textContent = 'Join BlogVerse';
+                subtitle.textContent = 'Create your account';
+            }
+        }
+
+        function closeAuthModal() {
+            document.getElementById('auth-modal').classList.add('hidden');
+        }
+
+        function confirmDeletePost(postId) {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            document.getElementById('confirm-delete-btn').onclick = () => deletePost(postId);
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // =============================================
+        // UTILITY FUNCTIONS
+        // =============================================
+        
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                info: 'bg-indigo-500',
+                warning: 'bg-yellow-500'
+            };
+
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                info: 'fa-info-circle',
+                warning: 'fa-exclamation-triangle'
+            };
+
+            toast.className = `toast ${colors[type]} text-white px-6 py-4 rounded-xl shadow-lg flex items-center gap-3`;
+            toast.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function showGlobalLoading() {
+            document.getElementById('global-loading').classList.remove('hidden');
+        }
+
+        function hideGlobalLoading() {
+            document.getElementById('global-loading').classList.add('hidden');
+        }
+
+        function formatText(command, value = null) {
+            document.execCommand(command, false, value);
+            document.getElementById('post-content').focus();
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('mobile-menu').classList.toggle('open');
+        }
+
+        function closeMobileMenu() {
+            document.getElementById('mobile-menu').classList.remove('open');
+        }
+
+        function handleCommentSubmit(e, postId) {
+            e.preventDefault();
+            const text = document.getElementById('comment-text').value;
+            if (text.trim()) {
+                addComment(postId, text);
+                document.getElementById('comment-text').value = '';
+            }
+        }
+
+        // =============================================
+        // EVENT LISTENERS
+        // =============================================
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize
+            updateAuthUI();
+            loadFeaturedPosts();
+            updateStats();
+            setupImagePreview();
+
+            // Login form
+            document.getElementById('login-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                handleLogin(
+                    document.getElementById('login-email').value,
+                    document.getElementById('login-password').value
+                );
+            });
+
+            // Signup form
+            document.getElementById('signup-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                handleSignup(
+                    document.getElementById('signup-name').value,
+                    document.getElementById('signup-email').value,
+                    document.getElementById('signup-password').value
+                );
+            });
+
+            // Post form
+            document.getElementById('post-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const postId = document.getElementById('edit-post-id').value;
+                const imageUrl = document.getElementById('post-image-url').value.trim();
+                
+                const postData = {
+                    title: document.getElementById('post-title').value,
+                    category: document.getElementById('post-category').value,
+                    content: document.getElementById('post-content').innerHTML,
+                    image: imageUrl || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800'
+                };
+
+                if (postId) {
+                    await updatePost(postId, postData);
+                } else {
+                    await createPost(postData);
+                }
+            });
+
+            // Settings form
+            document.getElementById('settings-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                if (AppState.currentUser && firebaseInitialized) {
+                    const newName = document.getElementById('settings-name').value;
+                    
+                    try {
+                        await db.collection('users').doc(AppState.currentUser.uid).update({
+                            name: newName
+                        });
+                        
+                        AppState.currentUser.name = newName;
+                        updateAuthUI();
+                        showToast('Settings saved!', 'success');
+                    } catch (error) {
+                        showToast('Failed to save settings', 'error');
+                    }
+                }
+            });
+
+            // Search
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                if (query.length > 2) {
+                    searchPosts(query);
+                } else if (query.length === 0) {
+                    loadExplorePosts(AppState.selectedCategory);
+                }
+            });
+
+            // Mobile menu
+            document.getElementById('mobile-menu-btn').addEventListener('click', toggleMobileMenu);
+
+            // Close modals on backdrop click
+            document.getElementById('auth-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'auth-modal') closeAuthModal();
+            });
+
+            document.getElementById('confirm-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'confirm-modal') closeConfirmModal();
+            });
+
+            // Reading progress
+            window.addEventListener('scroll', () => {
+                const progress = document.getElementById('reading-progress');
+                const scrollTop = window.scrollY;
+                const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                const scrollPercent = scrollTop / docHeight;
+                progress.style.transform = `scaleX(${scrollPercent})`;
+            });
+
+            // Navbar shadow on scroll
+            window.addEventListener('scroll', () => {
+                const navbar = document.getElementById('navbar');
+                if (window.scrollY > 10) {
+                    navbar.classList.add('shadow-md');
+                } else {
+                    navbar.classList.remove('shadow-md');
+                }
+            });
+        });
+    </script>
+
+    <!--
+    ╔═══════════════════════════════════════════════════════════════════════════╗
+    ║                      FIREBASE SECURITY RULES                              ║
+    ╠═══════════════════════════════════════════════════════════════════════════╣
+    ║                                                                           ║
+    ║  Go to Firebase Console → Firestore Database → Rules                      ║
+    ║  Copy and paste these rules:                                              ║
+    ║                                                                           ║
+    ║  rules_version = '2';                                                     ║
+    ║  service cloud.firestore {                                                ║
+    ║    match /databases/{database}/documents {                                ║
+    ║      match /posts/{postId} {                                              ║
+    ║        allow read: if true;                                               ║
+    ║        allow create: if request.auth != null;                             ║
+    ║        allow update, delete: if request.auth.uid ==                       ║
+    ║                               resource.data.authorId;                     ║
+    ║      }                                                                    ║
+    ║      match /users/{userId} {                                              ║
+    ║        allow read: if true;                                               ║
+    ║        allow write: if request.auth.uid == userId;                        ║
+    ║      }                                                                    ║
+    ║      match /comments/{commentId} {                                        ║
+    ║        allow read: if true;                                               ║
+    ║        allow create: if request.auth != null;                             ║
+    ║        allow delete: if request.auth.uid == resource.data.authorId;       ║
+    ║      }                                                                    ║
+    ║    }                                                                      ║
+    ║  }                                                                        ║
+    ║                                                                           ║
+    ╚═══════════════════════════════════════════════════════════════════════════╝
+    -->
+</body>
+</html>
